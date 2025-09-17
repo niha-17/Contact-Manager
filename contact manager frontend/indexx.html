@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Contact Manager</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(to right, #a8edea, #fed6e3);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 40px;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      width: 500px;
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 1rem;
+    }
+    button {
+      background-color: #007BFF;
+      color: white;
+      font-weight: bold;
+      transition: background-color 0.3s ease;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    .contact-list {
+      margin-top: 30px;
+    }
+    .contact-item {
+      background: #f1f1f1;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      position: relative;
+    }
+    .actions {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .actions button {
+      width: 48%;
+      background-color: #28a745;
+    }
+    .actions .delete {
+      background-color: #dc3545;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Contact Manager</h1>
+
+    <input type="text" id="name" placeholder="Name" />
+    <input type="email" id="email" placeholder="Email" />
+    <input type="text" id="phone" placeholder="Phone" />
+    <button onclick="addOrUpdateContact()" id="submitButton">Add Contact</button>
+
+    <input type="text" id="searchName" placeholder="Search by Name" />
+    <button onclick="searchContact()">Search</button>
+
+    <div class="contact-list" id="contactList"></div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:5000/contacts';
+    let editingId = null;
+
+    async function addOrUpdateContact() {
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+
+      if (!name || !email || !phone) {
+        alert('Please fill all fields');
+        return;
+      }
+
+      if (editingId) {
+        await fetch(`${API}/${editingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, phone })
+        });
+        editingId = null;
+        document.getElementById('submitButton').innerText = 'Add Contact';
+      } else {
+        await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, phone })
+        });
+      }
+
+      document.getElementById('name').value = '';
+      document.getElementById('email').value = '';
+      document.getElementById('phone').value = '';
+      fetchContacts();
+    }
+
+    async function fetchContacts() {
+      const res = await fetch(API);
+      const contacts = await res.json();
+
+      const list = document.getElementById('contactList');
+      list.innerHTML = '';
+
+      contacts.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'contact-item';
+        div.innerHTML = `
+          <strong>${c.name}</strong><br>Email: ${c.email}<br>Phone: ${c.phone}
+          <div class="actions">
+            <button onclick="editContact('${c._id}', '${c.name}', '${c.email}', '${c.phone}')">Edit</button>
+            <button class="delete" onclick="deleteContact('${c._id}')">Delete</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function deleteContact(id) {
+      await fetch(`${API}/${id}`, {
+        method: 'DELETE'
+      });
+      fetchContacts();
+    }
+
+    function editContact(id, name, email, phone) {
+      document.getElementById('name').value = name;
+      document.getElementById('email').value = email;
+      document.getElementById('phone').value = phone;
+      editingId = id;
+      document.getElementById('submitButton').innerText = 'Update Contact';
+    }
+
+    async function searchContact() {
+      const searchName = document.getElementById('searchName').value.trim().toLowerCase();
+      const res = await fetch(API);
+      const contacts = await res.json();
+      const matched = contacts.filter(c => c.name.toLowerCase().includes(searchName));
+
+      const list = document.getElementById('contactList');
+      list.innerHTML = '';
+
+      if (matched.length === 0) {
+        list.innerHTML = `<div class="contact-item">No contact found.</div>`;
+        return;
+      }
+
+      matched.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'contact-item';
+        div.innerHTML = `
+          <strong>${c.name}</strong><br>Email: ${c.email}<br>Phone: ${c.phone}
+          <div class="actions">
+            <button onclick="editContact('${c._id}', '${c.name}', '${c.email}', '${c.phone}')">Edit</button>
+            <button class="delete" onclick="deleteContact('${c._id}')">Delete</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    fetchContacts();
+  </script>
+</body>
+</html>
